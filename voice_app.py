@@ -15,7 +15,7 @@ def cloud_convert(source, target, key, voice_id):
     import requests
     if not key or not voice_id:
         raise ValueError("Ingresa API key y Voice ID.")
-    url = "https://api.elevenlabs.io/v1/speech-to-speech/" + quote(voice_id, safe="")
+    url = "https://api.elevenlabs.io/v1/voice-changer/" + quote(voice_id, safe="")
     with tempfile.TemporaryDirectory() as tmp:
         audio = Path(tmp)/"source.wav"
         run("-y","-i",source,"-vn","-ar","44100","-ac","1",audio)
