@@ -1,0 +1,44 @@
+[CmdletBinding()]
+param([switch]$CheckOnly,[switch]$NoLaunch,[string]$Root="$env:LOCALAPPDATA\VoiceStudio2026")
+$ErrorActionPreference='Stop'
+function Run([string]$Exe,[string[]]$Arguments) {
+    & $Exe @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Exe failed with exit code $LASTEXITCODE" }
+}
+if ($CheckOnly) { Write-Output 'Voice Studio: no changes made.'; return }
+if ($env:OS -ne 'Windows_NT') { throw 'This installer is for Windows.' }
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'Windows x64 required.' }
+function Find-Python {
+    $candidates=@("$env:LOCALAPPDATA\Programs\Python\Python311\python.exe","$env:ProgramFiles\Python311\python.exe")
+    $launcher=Get-Command py.exe -ErrorAction SilentlyContinue
+    if ($launcher) {
+        $out=& $launcher.Source -3.11 -c "import sys; print(sys.executable)" 2>$null
+        if ($LASTEXITCODE -eq 0 -and $out) { $candidates=@($out)+$candidates }
+    }
+    foreach ($p in $candidates) { if (Test-Path -LiteralPath $p -PathType Leaf) { return $p } }
+    return $null
+}
+$python=Find-Python
+if (!$python) {
+    if (!(Get-Command winget.exe -ErrorAction SilentlyContinue)) { throw 'Install Microsoft App Installer or Python 3.11 x64 from python.org first.' }
+    & winget.exe install --id Python.Python.3.11 --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+    $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')+';'+$env:Path
+    $python=Find-Python
+    if (!$python) { throw 'Python 3.11 not found after installation. Reopen PowerShell and run again.' }
+}
+New-Item -ItemType Directory -Path $Root -Force | Out-Null
+$venv=Join-Path $Root 'venv'
+$py=Join-Path $venv 'Scripts\python.exe'
+if (!(Test-Path $py)) { Run $python @('-m','venv',$venv) }
+Run $py @('-m','pip','install','--upgrade','pip')
+Run $py @('-m','pip','install','--only-binary=:all:','-r',"$PSScriptRoot\voice-requirements.txt")
+Run $py @('-m','pip','check')
+Run $py @('-c','import tkinter, sounddevice, numpy, imageio_ffmpeg, requests; print("Imports OK")')
+$app=Join-Path $Root 'app'
+New-Item -ItemType Directory -Path $app -Force | Out-Null
+Copy-Item "$PSScriptRoot\voice_core.py","$PSScriptRoot\voice_app.py" -Destination $app -Force
+Run $py @("$app\voice_core.py")
+$cmd=Join-Path $Root 'Start-VoiceStudio.cmd'
+@('@echo off',"cd /d `"$app`"","`"$py`" `"$app\voice_app.py`"",'if errorlevel 1 pause') | Set-Content -Path $cmd -Encoding ASCII
+Write-Output "Voice Studio installed. Launcher: $cmd"
+if (!$NoLaunch) { Run $py @("$app\voice_app.py") }
