@@ -1,7 +1,8 @@
 # AI Studio - Windows 10/11 x64
 [CmdletBinding()]
-param([switch]$CheckOnly,[switch]$WithWan,[ValidateSet('nvidia','amd','intel','cpu')][string]$Gpu='nvidia',[string]$Root="$env:LOCALAPPDATA\AIStudio2026")
+param([switch]$CheckOnly,[switch]$NoLaunch,[switch]$WithWan,[ValidateSet('nvidia','amd','intel','cpu')][string]$Gpu='nvidia',[string]$Root="$env:LOCALAPPDATA\AIStudio2026")
 $ErrorActionPreference='Stop'
+if (!$WithWan) { & "$PSScriptRoot\install-voice.ps1" -CheckOnly:$CheckOnly -NoLaunch:$NoLaunch; return }
 $ProgressPreference='SilentlyContinue'
 function Run([string]$Exe,[string[]]$Arguments) {
     & $Exe @Arguments
