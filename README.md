@@ -1,3 +1,22 @@
+# Voice Studio 2026 — Windows
+
+Default installation is now voice-only. No Wan, ComfyUI, GPU or API subscription needed for local mode.
+
+```powershell
+git pull --ff-only origin main
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-voice.ps1
+```
+
+Run as your normal Windows user. Accept the Python installer elevation only if Windows requests it. The installer downloads Python 3.11 if absent, creates a private venv, installs FFmpeg (via imageio-ffmpeg), sounddevice, numpy and requests, performs a real audio self-test, then opens the GUI. Install path: %LOCALAPPDATA%\VoiceStudio2026. Run Start-VoiceStudio.cmd in that directory next time. Use -NoLaunch to install and test without opening the GUI.
+
+Local mode: record 1–120 seconds or select an audio file, select pitch, transform, listen, save WAV. Pitch shifting is not AI voice cloning and is not a real-time virtual microphone. Rubber Band is used when available, otherwise FFmpeg pitch/tempo filters are used. Mic and speaker need Windows permissions and working audio devices.
+
+ElevenLabs mode: optional authorized Voice ID and API key; explicitly confirm the upload and possible credits before sending. No cloud request during installation. API key is not saved. Official docs: https://elevenlabs.io/docs/api-reference/speech-to-speech/convert
+
+Validation: local FFmpeg smoke tests performed in Linux using the same audio core; full Windows installation, GUI hardware, and real cloud calls not yet verified. See Actions.
+
+## Older optional video setup (not installed by default)
+
 # AI Studio 2026
 
 Windows 10/11 x64 installer for ComfyUI, Wan 2.2 Animate, audio tools, ElevenLabs and DreamAPI clients. The repository contains code, not large model binaries.
