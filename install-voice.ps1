@@ -20,8 +20,8 @@ function Find-Python {
     $onPath=Get-Command python.exe -ErrorAction SilentlyContinue
     if ($onPath -and $onPath.Source -notlike '*WindowsApps*') {
         try {
-            $version=& $onPath.Source -c 'import sys; print(str(sys.version_info.major)+"."+str(sys.version_info.minor))' 2>$null
-            if ($LASTEXITCODE -eq 0 -and $version -eq '3.11') { $candidates=@($onPath.Source)+$candidates }
+            $version=& $onPath.Source -c 'import sys; print(sys.version_info.major*100+sys.version_info.minor)' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $version -eq '311') { $candidates=@($onPath.Source)+$candidates }
         } catch {}
     }
     foreach ($p in $candidates) { if (Test-Path -LiteralPath $p -PathType Leaf) { return $p } }
@@ -42,7 +42,7 @@ if (!(Test-Path $py)) { Run $python @('-m','venv',$venv) }
 Run $py @('-m','pip','install','--upgrade','pip')
 Run $py @('-m','pip','install','--only-binary=:all:','-r',"$PSScriptRoot\voice-requirements.txt")
 Run $py @('-m','pip','check')
-Run $py @('-c','import tkinter, sounddevice, numpy, imageio_ffmpeg, requests; print("Imports OK")')
+Run $py @('-c','import tkinter, sounddevice, numpy, imageio_ffmpeg, requests')
 $app=Join-Path $Root 'app'
 New-Item -ItemType Directory -Path $app -Force | Out-Null
 Copy-Item "$PSScriptRoot\voice_core.py","$PSScriptRoot\voice_app.py" -Destination $app -Force
