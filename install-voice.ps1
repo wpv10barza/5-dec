@@ -12,8 +12,17 @@ function Find-Python {
     $candidates=@("$env:LOCALAPPDATA\Programs\Python\Python311\python.exe","$env:ProgramFiles\Python311\python.exe")
     $launcher=Get-Command py.exe -ErrorAction SilentlyContinue
     if ($launcher) {
-        $out=& $launcher.Source -3.11 -c "import sys; print(sys.executable)" 2>$null
-        if ($LASTEXITCODE -eq 0 -and $out) { $candidates=@($out)+$candidates }
+        try {
+            $out=& $launcher.Source -3.11 -c "import sys; print(sys.executable)" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $out) { $candidates=@($out)+$candidates }
+        } catch {}
+    }
+    $onPath=Get-Command python.exe -ErrorAction SilentlyContinue
+    if ($onPath -and $onPath.Source -notlike '*WindowsApps*') {
+        try {
+            $version=& $onPath.Source -c 'import sys; print(str(sys.version_info.major)+"."+str(sys.version_info.minor))' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $version -eq '3.11') { $candidates=@($onPath.Source)+$candidates }
+        } catch {}
     }
     foreach ($p in $candidates) { if (Test-Path -LiteralPath $p -PathType Leaf) { return $p } }
     return $null
