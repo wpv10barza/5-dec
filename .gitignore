@@ -1,0 +1,10 @@
+.env
+.env.*
+*.mp3
+*.wav
+*.mp4
+*.safetensors
+*.7z
+__pycache__/
+audio_env/
+AIStudio2026/
