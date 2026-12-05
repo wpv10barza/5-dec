@@ -7,6 +7,7 @@ MODELS = [
     ("diffusion_models", "Kijai/WanVideo_comfy_fp8_scaled", "Wan22Animate/Wan2_2-Animate-14B_fp8_e4m3fn_scaled_KJ.safetensors"),
     ("clip_vision", "Comfy-Org/Wan-2.1", "split_files/clip_vision/clip_vision_h.safetensors"),
     ("loras", "Kijai/WanVideo_comfy", "Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors"),
+    ("loras", "Kijai/WanVideo_comfy", "LoRAs/Wan22_relight/WanAnimate_relight_lora_fp16.safetensors"),
     ("vae", "Comfy-Org/Wan-2.2", "split_files/vae/wan_2.1_vae.safetensors"),
     ("text_encoders", "Comfy-Org/Wan-2.1", "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
 ]
