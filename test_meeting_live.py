@@ -5,6 +5,8 @@ import unittest
 import numpy as np
 from meeting_live import choose_cable, physical_mics, make_board, stream_worker, physical_outputs, headphone_default
 
+from meeting_cli import validate_config
+
 class FakeStream:
     input_device_names=["Mic", "CABLE Output (VB-Audio Virtual Cable)"]
     output_device_names=["Speakers", "CABLE Input (VB-Audio Virtual Cable)"]
@@ -19,6 +21,15 @@ class FakeStream:
         self.running=False
 
 class Tests(unittest.TestCase):
+    def test_auto_config(self):
+        cfg={"mic":"Mic","monitor":None,"pitch":-1.5}
+        ins=FakeStream.input_device_names; outs=FakeStream.output_device_names
+        self.assertEqual(validate_config(cfg,ins,outs),("Mic",outs[1],None,-1.5))
+        for broken in (dict(cfg,mic="Missing"),dict(cfg,monitor="Missing"),dict(cfg,pitch=99)):
+            with self.assertRaises((RuntimeError,ValueError)):
+                validate_config(broken,ins,outs)
+        with self.assertRaises(RuntimeError):
+            validate_config(cfg,ins,["Speakers"])
     def test_route(self):
         self.assertEqual(physical_mics(FakeStream.input_device_names),["Mic"])
         self.assertEqual(choose_cable(FakeStream.input_device_names,FakeStream.output_device_names),
