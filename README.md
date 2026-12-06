@@ -15,6 +15,10 @@ ElevenLabs mode: optional authorized Voice ID and API key; explicitly confirm th
 
 Validation: local FFmpeg smoke tests performed in Linux using the same audio core; full Windows installation, GUI hardware, and real cloud calls not yet verified. See Actions.
 
+## Console and headphone monitoring
+
+Run PowerShell with -File "$env:LOCALAPPDATA\VoiceStudio2026\Start-Live.ps1" after installation. Choose one or two meeting apps, headphone-only preview, other app routing, signed VB-CABLE ZIP setup, GUI or sound settings. Use physical headphones at low volume, and select CABLE Output as microphone in each meeting app. Monitor reads CABLE Output and plays it at reduced gain. If monitoring fails, use mmsys.cpl > Recording > CABLE Output > Properties > Listen > headphones; do not enable both monitors. Natural pitch 0, gentle lower pitch -1.5 or -2.5 with mild EQ/compression. This is not neural voice conversion or a guarantee of formant preservation. Explicit start; no automatic meeting joining. Stop to change settings. Driver signature must verify or install manually from official source. Two apps share one audio feed; real devices must be tested.
+
 ## Live meetings on Windows
 
 1. Install the official VB-CABLE driver from https://vb-audio.com/Cable/ (administrator only for the driver); restart Windows and open Voice Studio normally. Keep physical headphones as Windows playback output.

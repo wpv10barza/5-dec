@@ -1,5 +1,6 @@
 """Local live microphone routing. No recording, cloud API or meeting access."""
 import math
+from contextlib import ExitStack
 import os
 import queue
 import subprocess
@@ -36,15 +37,20 @@ def choose_cable(inputs, outputs):
 
 
 def make_board(pitch):
-    from pedalboard import Pedalboard, PitchShift, Compressor, Limiter
+    from pedalboard import Pedalboard, PitchShift, Compressor, Limiter, HighpassFilter, PeakFilter
     if not math.isfinite(pitch) or not -12 <= pitch <= 12:
         raise ValueError("Tono fuera de rango.")
     effects = [] if abs(pitch) < 0.01 else [PitchShift(semitones=pitch)]
-    return Pedalboard(effects + [Compressor(threshold_db=-20, ratio=2.0),
-                                Limiter(threshold_db=-3)])
+    return Pedalboard([HighpassFilter(cutoff_frequency_hz=75)] + effects + [PeakFilter(cutoff_frequency_hz=180, gain_db=1.0, q=0.8), Compressor(threshold_db=-18, ratio=1.5), Limiter(threshold_db=-3)])
 
 
-def stream_worker(mic, cable, pitch, buffer, stop, events, stream_class=None):
+def physical_outputs(names):
+    return [n for n in names if not any(w in n.casefold() for w in ("cable","virtual","voicemeeter","loopback"))]
+
+def headphone_default(names):
+    return next((n for n in physical_outputs(names) if any(w in n.casefold() for w in ("headphone","headset","auricular","audífono","audifono"))), "")
+
+def stream_worker(mic, cable, pitch, buffer, stop, events, stream_class=None, monitor=None, preview=False):
     try:
         if stream_class is None:
             from pedalboard.io import AudioStream
@@ -53,15 +59,34 @@ def stream_worker(mic, cable, pitch, buffer, stop, events, stream_class=None):
         outputs = list(stream_class.output_device_names)
         if mic not in physical_mics(inputs):
             raise RuntimeError("Selecciona un micrófono físico disponible.")
-        if cable != choose_cable(inputs, outputs):
-            raise RuntimeError("La salida virtual cambió. Actualiza los dispositivos.")
+        if preview:
+            if cable not in physical_outputs(outputs):
+                raise RuntimeError("Selecciona auriculares físicos.")
+        elif cable != choose_cable(inputs, outputs):
+            raise RuntimeError("La salida virtual cambió.")
+        if monitor and monitor not in physical_outputs(outputs):
+            raise RuntimeError("Salida de monitor inválida.")
         board = make_board(pitch)
         if stop.is_set():
             return
-        with stream_class(input_device_name=mic, output_device_name=cable,
+        from pedalboard import Pedalboard, Gain
+        if preview:
+            board.append(Gain(gain_db=-12))
+        with ExitStack() as stack:
+            stream = stack.enter_context(stream_class(input_device_name=mic, output_device_name=cable,
                           plugins=board, buffer_size=buffer,
                           num_input_channels=1, num_output_channels=2,
-                          allow_feedback=True) as stream:
+                          allow_feedback=True))
+            if monitor and not preview and not stop.is_set():
+                capture=next(n for n in inputs if "cable output" in n.casefold())
+                try:
+                    mon=stack.enter_context(stream_class(input_device_name=capture,output_device_name=monitor,
+                        plugins=Pedalboard([Gain(gain_db=-12)]),buffer_size=buffer,
+                        num_input_channels=2,num_output_channels=2,allow_feedback=True))
+                    if not mon.running:
+                        raise RuntimeError("Monitor no iniciado")
+                except Exception as exc:
+                    events.put(("monitor_error",str(exc)))
             if not stream.running:
                 raise RuntimeError("No se inició el flujo de audio.")
             if not stop.is_set():
@@ -134,6 +159,8 @@ class MeetingPanel(ttk.LabelFrame):
         self.status = tk.StringVar(value="Selecciona el micrófono físico y una plataforma.")
         self.mic = tk.StringVar()
         self.buffer = tk.StringVar(value="512")
+        self.monitor = tk.StringVar()
+        self.monitor_enabled = tk.BooleanVar(value=True)
         row = ttk.Frame(self); row.pack(fill="x")
         ttk.Label(row, text="Micrófono:").pack(side="left")
         self.mic_box = ttk.Combobox(row, textvariable=self.mic, state="readonly", width=35)
@@ -146,6 +173,8 @@ class MeetingPanel(ttk.LabelFrame):
             b = ttk.Button(row, text=platform, command=lambda p=platform:self.connect(p))
             b.pack(side="left", padx=(0,4))
             self.platform_buttons.append(b)
+        self.preview_button = ttk.Button(row, text="Escuchar", command=lambda:self.connect("Escuchar"))
+        self.preview_button.pack(side="left",padx=4)
         self.stop_button = ttk.Button(row, text="Detener LIVE", command=self.stop, state="disabled")
         self.stop_button.pack(side="left", padx=4)
         row = ttk.Frame(self); row.pack(fill="x", pady=4)
@@ -154,6 +183,11 @@ class MeetingPanel(ttk.LabelFrame):
                                        values=("256","512","1024","2048"), width=6)
         self.buffer_box.pack(side="left", padx=4)
         ttk.Button(row, text="Instalar VB-CABLE", command=lambda:webbrowser.open(DRIVER_URL)).pack(side="left")
+        row = ttk.Frame(self); row.pack(fill="x",pady=4)
+        self.monitor_check=ttk.Checkbutton(row,text="Oír mi voz",variable=self.monitor_enabled)
+        self.monitor_check.pack(side="left")
+        self.monitor_box=ttk.Combobox(row,textvariable=self.monitor,state="readonly",width=35)
+        self.monitor_box.pack(side="left",fill="x",expand=True,padx=4)
         ttk.Label(self, textvariable=self.status, wraplength=600).pack(anchor="w")
         self.refresh()
         self.after(100, self.poll)
@@ -174,6 +208,9 @@ class MeetingPanel(ttk.LabelFrame):
             if self.mic.get() not in mics:
                 default = AudioStream.default_input_device_name
                 self.mic.set(default if default in mics else (mics[0] if mics else ""))
+            self.monitor_box["values"]=physical_outputs(outputs)
+            if self.monitor.get() not in physical_outputs(outputs):
+                self.monitor.set(headphone_default(outputs))
             self.cable = choose_cable(inputs, outputs)
             self.status.set("VB-CABLE disponible. Selecciona el tono y pulsa Zoom, Teams o Meet.")
             if not mics:
@@ -187,25 +224,36 @@ class MeetingPanel(ttk.LabelFrame):
         self.mic_box.configure(state="disabled" if self.active else "readonly")
         self.buffer_box.configure(state="disabled" if self.active else "readonly")
         self.refresh_button.configure(state="disabled" if self.active else "normal")
+        self.monitor_box.configure(state="disabled" if self.active else "readonly")
+        self.monitor_check.configure(state="disabled" if self.active else "normal")
+        self.preview_button.configure(state="disabled" if self.active else "normal")
         for b in self.platform_buttons:
             b.configure(state="disabled" if phase in ("starting", "stopping") else "normal")
         self.stop_button.configure(state="normal" if phase in ("starting", "live") else "disabled")
 
     def connect(self, platform):
         if self.phase == "live":
-            self.open_platform(platform)
+            if self.platform == "Escuchar":
+                messagebox.showinfo("LIVE","Detén la escucha primero.",parent=self)
+            elif platform != "Escuchar":
+                self.open_platform(platform)
             return
         if self.active:
             return
         self.refresh()
-        if not self.cable or not self.mic.get():
+        preview=platform=="Escuchar"
+        if (not preview and not self.cable) or not self.mic.get():
             messagebox.showwarning("Audio no disponible", self.status.get(), parent=self)
+            return
+        monitor=self.monitor.get() if (self.monitor_enabled.get() or preview) else None
+        if (preview or self.monitor_enabled.get()) and not monitor:
+            messagebox.showwarning("Auriculares","Selecciona auriculares físicos o desmarca Oír mi voz.",parent=self)
             return
         if not self.before_start():
             return
         if not messagebox.askokcancel("Activar micrófono en vivo",
-                "Se enviará tu voz en directo a CABLE Output. Usa auriculares, "
-                "selecciona ese micrófono en la reunión y respeta las reglas de la sesión. "
+                "Se activará el micrófono. Usa auriculares a volumen bajo, no altavoces. "
+                "En reuniones elige CABLE Output y respeta sus reglas. "
                 "No se grabará ni se enviará audio a ElevenLabs. ¿Activar?", parent=self):
             return
         self.platform = platform
@@ -214,8 +262,8 @@ class MeetingPanel(ttk.LabelFrame):
         pitch = self.pitch_var.get()
         self.status.set(f"Conectando {self.mic.get()} a {self.cable}...")
         self.worker = threading.Thread(target=stream_worker, daemon=True, args=(
-            self.mic.get(), self.cable, pitch, int(self.buffer.get()),
-            self.stop_event, self.events))
+            self.mic.get(), monitor if preview else self.cable, pitch, int(self.buffer.get()),
+            self.stop_event, self.events), kwargs={"monitor":monitor,"preview":preview})
         self.worker.start()
 
     def open_platform(self, platform):
@@ -236,7 +284,12 @@ class MeetingPanel(ttk.LabelFrame):
                 kind, value = self.events.get_nowait()
                 if kind == "ready" and self.phase == "starting":
                     self.state("live")
-                    self.open_platform(self.platform)
+                    if self.platform=="Escuchar":
+                        self.status.set("Escucha activa. Habla; Detener LIVE para terminar.")
+                    else:
+                        self.open_platform(self.platform)
+                elif kind == "monitor_error":
+                    messagebox.showwarning("Monitor","LIVE sin escucha: "+value,parent=self)
                 elif kind == "error":
                     self.status.set("Error LIVE: " + value)
                     messagebox.showerror("Audio LIVE", value, parent=self)

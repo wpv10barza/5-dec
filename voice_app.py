@@ -35,8 +35,8 @@ class App:
     def __init__(self, root):
         self.root=root
         root.title("Voice Studio 2026 | Windows")
-        root.geometry("720x790")
-        root.minsize(640,730)
+        root.geometry("740x830")
+        root.minsize(640,760)
         self.tmp=tempfile.TemporaryDirectory(prefix="voice_studio_")
         self.base=Path(self.tmp.name)
         self.source=None
@@ -44,7 +44,7 @@ class App:
         self.busy=False
         self.events=queue.Queue()
         self.status=tk.StringVar(value="Carga un audio o graba tu propia voz.")
-        self.pitch=tk.DoubleVar(value=-4)
+        self.pitch=tk.DoubleVar(value=-1.5)
         self.duration=tk.StringVar(value="10")
         self.preserve=tk.BooleanVar(value=True)
         self.key=tk.StringVar()
@@ -68,11 +68,11 @@ class App:
         button(row,"Detener audio",self.stop_audio)
         ttk.Label(panel,text="Tono (semitonos): -12 grave / +12 agudo").pack(anchor="w",pady=(12,0))
         ttk.Scale(panel,from_=-12,to=12,variable=self.pitch).pack(fill="x")
-        self.pitch_label=ttk.Label(panel,text="-4.0")
+        self.pitch_label=ttk.Label(panel,text="-1.5")
         self.pitch_label.pack(anchor="w")
         self.pitch.trace_add("write",lambda *_:self.pitch_label.configure(text=f"{self.pitch.get():+.1f}"))
         row=ttk.Frame(panel); row.pack(fill="x")
-        for name,value in (("Grave",-5),("Natural",0),("Aguda",5)):
+        for name,value in (("Grave suave",-1.5),("Natural",0),("Grave moderada",-2.5),("Brillo",1)):
             button(row,name,lambda value=value:self.pitch.set(value))
         ttk.Checkbutton(panel,text="Conservar timbre si FFmpeg lo admite",variable=self.preserve).pack(anchor="w")
         row=ttk.Frame(panel); row.pack(fill="x")

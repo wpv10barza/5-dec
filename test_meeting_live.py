@@ -3,7 +3,7 @@ import queue
 import threading
 import unittest
 import numpy as np
-from meeting_live import choose_cable, physical_mics, make_board, stream_worker
+from meeting_live import choose_cable, physical_mics, make_board, stream_worker, physical_outputs, headphone_default
 
 class FakeStream:
     input_device_names=["Mic", "CABLE Output (VB-Audio Virtual Cable)"]
@@ -43,6 +43,19 @@ class Tests(unittest.TestCase):
             stop.set(); t.join(5)
         self.assertFalse(t.is_alive())
         self.assertEqual(events.get(timeout=5)[0],"stopped")
+    def test_monitor_and_preview(self):
+        self.assertEqual(physical_outputs(["Headphones","CABLE Input"]),["Headphones"])
+        self.assertEqual(headphone_default(["Speakers","Headphones"]),"Headphones")
+        for preview in (False,True):
+            events=queue.Queue(); stop=threading.Event()
+            target="Speakers" if preview else FakeStream.output_device_names[1]
+            t=threading.Thread(target=stream_worker,args=("Mic",target,-1.5,512,stop,events,FakeStream),
+                               kwargs={"monitor":"Speakers","preview":preview},daemon=True)
+            t.start()
+            try:self.assertEqual(events.get(timeout=5)[0],"ready")
+            finally:stop.set(); t.join(5)
+            self.assertFalse(t.is_alive())
+            self.assertEqual(events.get(timeout=5)[0],"stopped")
     def test_reject_loop(self):
         events=queue.Queue()
         stream_worker(FakeStream.input_device_names[1],FakeStream.output_device_names[1],
