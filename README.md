@@ -7,13 +7,23 @@ git pull --ff-only origin main
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-voice.ps1
 ```
 
-Run as your normal Windows user. Accept the Python installer elevation only if Windows requests it. The installer downloads Python 3.11 if absent, creates a private venv, installs FFmpeg (via imageio-ffmpeg), sounddevice, numpy and requests, performs a real audio self-test, then opens the GUI. Install path: %LOCALAPPDATA%\VoiceStudio2026. Run Start-VoiceStudio.cmd in that directory next time. Use -NoLaunch to install and test without opening the GUI.
+Run as your normal Windows user. Accept the Python installer elevation only if Windows requests it. The installer downloads Python 3.11 if absent, creates a private venv, installs FFmpeg (via imageio-ffmpeg), sounddevice, numpy requests and Pedalboard, performs a real audio self-test, then opens the GUI. Install path: %LOCALAPPDATA%\VoiceStudio2026. Run Start-VoiceStudio.cmd in that directory next time. Use -NoLaunch to install and test without opening the GUI.
 
-Local mode: record 1–120 seconds or select an audio file, select pitch, transform, listen, save WAV. Pitch shifting is not AI voice cloning and is not a real-time virtual microphone. Rubber Band is used when available, otherwise FFmpeg pitch/tempo filters are used. Mic and speaker need Windows permissions and working audio devices.
+Local mode: record 1–120 seconds or select an audio file, select pitch, transform, listen, save WAV. Recorded-file pitch shifting is not AI voice cloning. Live mode is separate and uses Pedalboard. Rubber Band is used when available, otherwise FFmpeg pitch/tempo filters are used. Mic and speaker need Windows permissions and working audio devices.
 
 ElevenLabs mode: optional authorized Voice ID and API key; explicitly confirm the upload and possible credits before sending. No cloud request during installation. API key is not saved. Official docs: https://elevenlabs.io/docs/api-reference/speech-to-speech/convert
 
 Validation: local FFmpeg smoke tests performed in Linux using the same audio core; full Windows installation, GUI hardware, and real cloud calls not yet verified. See Actions.
+
+## Live meetings on Windows
+
+1. Install the official VB-CABLE driver from https://vb-audio.com/Cable/ (administrator only for the driver); restart Windows and open Voice Studio normally. Keep physical headphones as Windows playback output.
+2. In Voice Studio choose a physical microphone and pitch (start at -2 or 0). The LIVE panel checks CABLE Input and CABLE Output.
+3. Press Zoom, Teams or Meet and confirm that the microphone may be activated. The program starts local live processing and then attempts to open the registered desktop app/PWA, with an official web fallback.
+4. In the meeting app select **CABLE Output (VB-Audio Virtual Cable)** as microphone and your physical headphones as speakers. This must be configured per app; the buttons do not override private settings or join meetings. Apps may remember the selected mic. Test the input meter before joining. If the driver was just installed, reopen Voice Studio.
+5. Keep Voice Studio open. Press Detener LIVE to stop. To change pitch/buffer, stop and reconnect; select the physical microphone again in the meeting app when finished.
+
+No cloud credits or AI model downloads for LIVE. It is live pitch/level processing, not neural voice cloning; the FFmpeg file conversion and LIVE may sound different. Use your own voice and comply with the meeting rules. No automatic meeting joining or recording. Physical hardware and actual meeting audio need a manual test; CI uses a fake device for the lifecycle test and a generated signal for DSP.
 
 ## Older optional video setup (not installed by default)
 

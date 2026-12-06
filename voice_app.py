@@ -10,6 +10,7 @@ from pathlib import Path
 import wave
 from urllib.parse import quote
 from voice_core import convert, run
+from meeting_live import MeetingPanel, physical_mics
 
 def cloud_convert(source, target, key, voice_id):
     import requests
@@ -34,8 +35,8 @@ class App:
     def __init__(self, root):
         self.root=root
         root.title("Voice Studio 2026 | Windows")
-        root.geometry("650x580")
-        root.minsize(580,520)
+        root.geometry("720x790")
+        root.minsize(640,730)
         self.tmp=tempfile.TemporaryDirectory(prefix="voice_studio_")
         self.base=Path(self.tmp.name)
         self.source=None
@@ -78,6 +79,8 @@ class App:
         button(row,"Transformar localmente",self.local)
         button(row,"Oír resultado",lambda:self.play(self.result))
         button(row,"Guardar WAV",self.save)
+        self.meeting=MeetingPanel(panel, self.pitch, self.prepare_live)
+        self.meeting.pack(fill="x", pady=(8,0))
         cloud=ttk.LabelFrame(panel,text="ElevenLabs opcional (internet y posibles cargos)",padding=8)
         cloud.pack(fill="x",pady=12)
         ttk.Label(cloud,text="API key").grid(row=0,column=0,sticky="w")
@@ -90,8 +93,17 @@ class App:
         ttk.Label(panel,textvariable=self.status,wraplength=570).pack(anchor="w",pady=8)
         root.after(100,self.poll)
         root.protocol("WM_DELETE_WINDOW",self.close)
+    def prepare_live(self):
+        if self.busy:
+            messagebox.showinfo("Voice Studio","Termina la tarea de audio antes de iniciar LIVE.")
+            return False
+        self.stop_audio()
+        return True
     def task(self, label, fn, done):
         if self.busy: return
+        if self.meeting.active:
+            messagebox.showinfo("Voice Studio","Detén LIVE antes de grabar, convertir o reproducir audio.")
+            return
         self.busy=True
         self.status.set(label)
         for b in self.buttons:b.configure(state="disabled")
@@ -129,7 +141,10 @@ class App:
         path=self.base/"record.wav"
         def work():
             import sounddevice as sd
-            rate=int(sd.query_devices(kind="input")["default_samplerate"])
+            device=sd.query_devices(kind="input")
+            if not physical_mics([device["name"]]):
+                raise RuntimeError("Selecciona tu micrófono físico como entrada predeterminada de Windows.")
+            rate=int(device["default_samplerate"])
             data=sd.rec(int(rate*seconds),samplerate=rate,channels=1,dtype="int16",blocking=True)
             with wave.open(str(path),"wb") as w:
                 w.setparams((1,2,rate,0,"NONE","not compressed"))
@@ -169,7 +184,10 @@ class App:
             import sounddevice as sd
             import numpy as np
             dst=self.base/"preview.wav"
-            rate=int(sd.query_devices(kind="output")["default_samplerate"])
+            device=sd.query_devices(kind="output")
+            if "cable" in device["name"].casefold():
+                raise RuntimeError("Selecciona auriculares como salida predeterminada de Windows para escuchar.")
+            rate=int(device["default_samplerate"])
             run("-y","-i",path,"-vn","-ar",rate,"-ac","1","-c:a","pcm_s16le",dst)
             with wave.open(str(dst),"rb") as w:
                 samples=np.frombuffer(w.readframes(w.getnframes()),dtype="<i2").copy()
@@ -190,6 +208,9 @@ class App:
     def close(self):
         if self.busy:
             messagebox.showinfo("Voice Studio","Espera a que termine el proceso actual.")
+            return
+        if not self.meeting.shutdown():
+            messagebox.showinfo("Voice Studio","LIVE se está cerrando. Vuelve a intentar cerrar la ventana.")
             return
         try:self.stop_audio()
         except Exception:pass

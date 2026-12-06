@@ -1,0 +1,54 @@
+"""Hardware-free tests: validate the DSP, routing and stream lifecycle."""
+import queue
+import threading
+import unittest
+import numpy as np
+from meeting_live import choose_cable, physical_mics, make_board, stream_worker
+
+class FakeStream:
+    input_device_names=["Mic", "CABLE Output (VB-Audio Virtual Cable)"]
+    output_device_names=["Speakers", "CABLE Input (VB-Audio Virtual Cable)"]
+    def __init__(self, **kwargs):
+        self.kwargs=kwargs
+        self.running=False
+        self.sample_rate=48000
+    def __enter__(self):
+        self.running=True
+        return self
+    def __exit__(self, *args):
+        self.running=False
+
+class Tests(unittest.TestCase):
+    def test_route(self):
+        self.assertEqual(physical_mics(FakeStream.input_device_names),["Mic"])
+        self.assertEqual(choose_cable(FakeStream.input_device_names,FakeStream.output_device_names),
+                         FakeStream.output_device_names[1])
+        with self.assertRaises(RuntimeError):
+            choose_cable(["Mic"],["Speakers"])
+    def test_dsp(self):
+        signal=(0.1*np.sin(2*np.pi*440*np.arange(48000)/48000)).astype(np.float32)
+        for pitch in (-4,0,4):
+            processed=make_board(pitch)(signal,48000)
+            self.assertTrue(processed.size > 0)
+            self.assertTrue(np.isfinite(processed).all())
+            self.assertGreater(float(np.max(np.abs(processed))),0.001)
+    def test_lifecycle(self):
+        events=queue.Queue(); stop=threading.Event()
+        t=threading.Thread(target=stream_worker,args=("Mic",FakeStream.output_device_names[1],
+                                                       -2,512,stop,events,FakeStream),daemon=True)
+        t.start()
+        try:
+            self.assertEqual(events.get(timeout=5)[0],"ready")
+        finally:
+            stop.set(); t.join(5)
+        self.assertFalse(t.is_alive())
+        self.assertEqual(events.get(timeout=5)[0],"stopped")
+    def test_reject_loop(self):
+        events=queue.Queue()
+        stream_worker(FakeStream.input_device_names[1],FakeStream.output_device_names[1],
+                      -2,512,threading.Event(),events,FakeStream)
+        self.assertEqual(events.get()[0],"error")
+        self.assertEqual(events.get()[0],"stopped")
+
+if __name__ == "__main__":
+    unittest.main()
