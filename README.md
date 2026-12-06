@@ -15,6 +15,10 @@ ElevenLabs mode: optional authorized Voice ID and API key; explicitly confirm th
 
 Validation: local FFmpeg smoke tests performed in Linux using the same audio core; full Windows installation, GUI hardware, and real cloud calls not yet verified. See Actions.
 
+## Restore normal Windows audio
+
+Menu 13 runs Restore-Audio.ps1. It asks for confirmation, disables the Voice Studio Startup shortcut, stops only known Voice Studio Python scripts, and optionally installs AudioDeviceCmdlets from PSGallery with permission. Select physical playback and recording devices; virtual and stereo-mix devices are excluded. It sets defaults, unmutes, and sets playback 40%, recording 80%. It opens sound and volume mixer settings so you can disable CABLE Output Listen and reset per-app routing manually. In Zoom/Teams/Meet select physical mic and headphones. No driver is removed. This is a conventional configuration, not an exact rollback of previous settings. Optional -RestartAudio restarts Windows audio services and requires admin; close meetings first. -CheckOnly shows devices without changes, -SelfTest validates selection without touching devices.
+
 ## Automatic connection at Windows sign-in
 
 First install the signed official VB-CABLE driver using menu 7 and restart Windows. Menu 10 prints Windows endpoints, installed audio driver and Pedalboard's device list. Both CABLE Input and CABLE Output must be visible. Menu 11 saves your exact physical mic, optional physical headphone monitor and pitch locally and explicitly asks for authorization before creating a visible per-user Startup shortcut. At sign-in the shortcut starts the route after eight seconds, without opening or joining any meeting, using the saved devices. Ctrl+C or close the console to stop capture. Menu 12 removes the shortcut; it does not stop a currently running route. The route fails safely if a saved device is absent. Do not open a second GUI LIVE route while automatic LIVE is running. Select CABLE Output in each meeting app once. If Windows shows both endpoints but Pedalboard does not, check disabled devices in mmsys.cpl and restart Voice Studio; hardware compatibility is not guaranteed.

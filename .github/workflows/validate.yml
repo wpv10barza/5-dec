@@ -26,7 +26,7 @@ jobs:
       - name: Syntax
         shell: powershell
         run: |
-          foreach ($file in @('install.ps1','install-voice.ps1','Start-Live.ps1')) {
+          foreach ($file in @('install.ps1','install-voice.ps1','Start-Live.ps1','Restore-Audio.ps1')) {
             $tokens=$null; $errors=$null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file),[ref]$tokens,[ref]$errors) | Out-Null
             if ($errors.Count) { $errors | Write-Output; throw 'Parser failed' }
@@ -37,3 +37,5 @@ jobs:
           ./install-voice.ps1 -NoLaunch
           if (!(Test-Path "$env:LOCALAPPDATA\VoiceStudio2026\Start-VoiceStudio.cmd")) { throw 'Launcher missing' }
           if (!(Test-Path "$env:LOCALAPPDATA\VoiceStudio2026\Start-Live.ps1")) { throw 'Menu missing' }
+          if (!(Test-Path "$env:LOCALAPPDATA\VoiceStudio2026\Restore-Audio.ps1")) { throw 'Restore script missing' }
+          & "$env:LOCALAPPDATA\VoiceStudio2026\Restore-Audio.ps1" -SelfTest

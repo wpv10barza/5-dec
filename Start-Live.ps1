@@ -72,6 +72,7 @@ while ($true) {
     Write-Host '10. Diagnose VB-CABLE and audio devices'
     Write-Host '11. Configure automatic LIVE at Windows sign-in'
     Write-Host '12. Disable automatic LIVE at sign-in'
+    Write-Host '13. Restore normal Windows audio (physical mic and speakers)'
     Write-Host '0. Exit'
     $option=Read-Host 'Choose'
     $mode=@{'1'='zoom';'2'='teams';'3'='meet';'4'='two';'5'='listen';'6'='route'}[$option]
@@ -97,6 +98,7 @@ while ($true) {
         '10' { Diagnose }
         '11' { Enable-Auto }
         '12' { if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }; Write-Host 'Automatic start disabled. Close any running LIVE window.' }
+        '13' { try { & "$root\Restore-Audio.ps1" } catch { Write-Warning $_.Exception.Message } }
         '0' { return }
         default { Write-Host 'Invalid choice.' }
     }

@@ -51,7 +51,7 @@ Run $py @("$PSScriptRoot\test_meeting_live.py")
 Write-Output "For meetings install VB-CABLE separately: https://vb-audio.com/Cable/"
 $cmd=Join-Path $Root 'Start-VoiceStudio.cmd'
 @('@echo off',"cd /d `"$app`"","`"$py`" `"$app\voice_app.py`"",'if errorlevel 1 pause') | Set-Content -Path $cmd -Encoding ASCII
-Copy-Item "$PSScriptRoot\Start-Live.ps1" -Destination $Root -Force
+Copy-Item "$PSScriptRoot\Start-Live.ps1","$PSScriptRoot\Restore-Audio.ps1" -Destination $Root -Force
 Write-Output "Voice Studio installed. Launcher: $cmd"
 Write-Output "Console menu: $Root\Start-Live.ps1"
 if (!$NoLaunch) { Run $py @("$app\voice_app.py") }
